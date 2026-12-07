@@ -169,3 +169,56 @@ def test_algorithms_leave_geo_unchanged(problem, alg):
     assert after.keys() == before.keys()
     for key in before:
         np.testing.assert_array_equal(np.asarray(after[key]), np.asarray(before[key]), err_msg=key)
+
+
+def test_barzilai_borwein_matches_explicit_bb1(problem, monkeypatch):
+    from importlib import import_module
+
+    bb_mod = import_module("tigre.algorithms.barzilai_borwein")
+    A, geo, angles, proj, _ = problem
+    calls = {"Ax": 0, "Atb": 0}
+    for name, kind in (("Ax", "Siddon"), ("Atb", "matched")):
+        def apply(data, geo, angles, method, name=name, kind=kind, **kwargs):
+            assert method == kind
+            calls[name] += 1
+            return getattr(krylov_mod, name)(data, geo, angles, method, **kwargs)
+        monkeypatch.setattr(bb_mod, name, apply)
+
+    # Independently compute BB1 using gradient differences, not A-space secants.
+    b = proj.ravel().astype(np.float64)
+    x = np.zeros(A.shape[1])
+    previous_x = previous_g = None
+    norms = []
+    for _ in range(3):
+        r = A @ x - b
+        g = A.T @ r
+        if previous_x is None:
+            step = (g @ g) / np.linalg.norm(A @ g)**2
+        else:
+            s = x - previous_x
+            step = (s @ s) / (s @ (g - previous_g))
+        previous_x, previous_g = x, g
+        x = x - step * g
+        norms.append(np.linalg.norm(A @ x - b))
+
+    got, history = algs.barzilai_borwein(proj, geo, angles, 3, computel2=True)
+    assert got.dtype == np.float32
+    assert calls == {"Ax": 4, "Atb": 3}
+    np.testing.assert_allclose(got.ravel(), x, atol=3e-5)
+    np.testing.assert_allclose(history, [norms], rtol=5e-5)
+
+    calls.update(Ax=0, Atb=0)
+    np.testing.assert_array_equal(algs.barzilai_borwein(proj, geo, angles, 3), got)
+    assert calls == {"Ax": 3, "Atb": 3}
+
+
+def test_barzilai_borwein_zero_data_has_no_update(problem, monkeypatch):
+    from importlib import import_module
+
+    bb_mod = import_module("tigre.algorithms.barzilai_borwein")
+    monkeypatch.setattr(bb_mod, "Ax", krylov_mod.Ax)
+    monkeypatch.setattr(bb_mod, "Atb", krylov_mod.Atb)
+    _, geo, angles, proj, _ = problem
+    image, history = algs.barzilai_borwein(np.zeros_like(proj), geo, angles, 5, computel2=True)
+    assert not np.any(image)
+    assert history.shape == (1, 0)

@@ -99,6 +99,30 @@ They differ in how many projections they use per update:
 SART converges in the fewest iterations but each iteration is slowest. SIRT
 is the opposite. OS-SART sits in between and is usually the best choice.
 
+### Barzilai–Borwein least squares
+
+Use `barzilai_borwein` in Python or `BarzilaiBorwein` in MATLAB for an
+unregularised spectral-gradient reconstruction. With forward projector $A$,
+data $b$, and objective $\tfrac12\|Ax-b\|_2^2$, the first update estimates a
+step along the backprojected residual. Subsequent updates use
+$\alpha_k=\|s\|_2^2/\|As\|_2^2$, with $s=x_k-x_{k-1}$. For an exact
+adjoint this is the BB1 formula, since
+$s^\top(\nabla f(x_k)-\nabla f(x_{k-1}))=\|As\|_2^2$.\
+See [Barzilai and Borwein (1988)](https://doi.org/10.1093/imanum/8.1.141).
+
+TIGRE's matched backprojector is approximate. The residual can rise on
+individual updates, and convergence is not guaranteed. The method applies
+neither TV nor nonnegativity; use a small iteration budget on noisy data.
+
+```python
+from tigre.algorithms import barzilai_borwein
+image, residual = barzilai_borwein(proj, geo, angles, 12, computel2=True)
+```
+
+```matlab
+[image, residual] = BarzilaiBorwein(proj, geo, angles, 12);
+```
+
 ### Krylov subspace methods
 
 Fast least-squares solvers. They use the `matched` backprojector, see
