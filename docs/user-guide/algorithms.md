@@ -144,6 +144,24 @@ The options that matter most:
   per iteration). See demo 9.
 - FISTA: `hyper` (an estimate of the largest eigenvalue of $A^T A$),
   `tviter` and `tvlambda`. See demo 20.
+#### Axis-dependent adaptive weights
+
+AwASD-POCS and AwPCSD (including their ordered-subsets variants) accept a
+scalar `delta` or one value per physical axis: `(dx, dy, dz)` in Python and
+`[dx, dy, dz]` in MATLAB. The tuple follows physical **x, y, z** order even
+though Python stores volumes in **z, y, x** order. Each value must be finite
+and nonzero in single precision; its sign does not affect the weight.
+The scalar default, `-0.005`, is unchanged.
+
+For a neighbour difference $D_i u$, the existing stencil uses
+$w_i = \exp[-(D_i u/\delta_i)^2]$. A smaller $|\delta_i|$ downweights
+across edges in direction $i$ sooner. If voxel pitches are $h_i$, choosing
+$|\delta_i| = h_i\,\tau$ makes the exponent use a common physical-gradient
+threshold $\tau$: e.g. pitches $(0.25, 0.25, 1.0)$ mm and
+$\tau=0.02$ image-units/mm give `(0.005, 0.005, 0.020)`.
+This rescales the edge sensitivity only; it does not introduce voxel-spacing
+factors in the rest of the TV stencil.
+
 
 ### Prior image
 

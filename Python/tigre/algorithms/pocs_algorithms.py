@@ -7,6 +7,7 @@ from tigre.algorithms.iterative_recon_alg import IterativeReconAlg
 from tigre.algorithms.iterative_recon_alg import decorator
 from tigre.algorithms.single_pass_algorithms import FDK
 from tigre.utilities.Ax import Ax
+from tigre.utilities._awtv import normalize_delta
 from tigre.utilities.im3Dnorm import im3DNORM, inner
 
 
@@ -447,7 +448,7 @@ os_piccs = decorator(OS_PICCS, name="os_piccs")
 
 class AwASD_POCS(initASD_POCS):  
     __doc__ = ("    AwASD_POCS is the Adaptive Weighted TV (edge preserving) version of ASD_POCS\n\n"
-               "        :extra kwargs delta: (float)\n"
+               "        :extra kwargs delta: (float or (dx, dy, dz))\n"
                "            Control amount of smoothing at edges of the image\n"
                "            Default delta = -0.005\n") + initASD_POCS.__doc__
 
@@ -457,7 +458,7 @@ class AwASD_POCS(initASD_POCS):
             print('Warning: blocksize is set to 1, please use an OS version of the algorithm for blocksize > 1')
         kwargs.update(dict(blocksize=1))
         kwargs.update(dict(regularization="minimizeAwTV"))
-        self.delta = np.asarray(kwargs.pop("delta", np.float32(-0.005))).item()
+        self.delta = normalize_delta(kwargs.pop("delta", -0.005))
         initASD_POCS.__init__(self, proj, geo, angles, niter, **kwargs)
 
 
@@ -483,7 +484,7 @@ class OS_AwASD_POCS(initASD_POCS):
     __doc__ = (
         "    Oriented Subsets and Adaptive Weighted TV version of AwASD_POCS\n\n"
         "    Default blocksize = 20\n\n"
-        "        :extra kwargs delta: (float)\n"
+        "        :extra kwargs delta: (float or (dx, dy, dz))\n"
         "            Control amount of smoothing at edges of the image\n"
         "            Default delta = -0.005\n"
         ) + initASD_POCS.__doc__
@@ -492,7 +493,7 @@ class OS_AwASD_POCS(initASD_POCS):
 
         self.blocksize = 20 if "blocksize" not in kwargs else kwargs["blocksize"]
         kwargs.update(dict(regularization="minimizeAwTV"))
-        self.delta = np.asarray(kwargs.pop("delta", np.float32(-0.005))).item()
+        self.delta = normalize_delta(kwargs.pop("delta", -0.005))
 
         initASD_POCS.__init__(self, proj, geo, angles, niter, **kwargs) 
 
@@ -676,7 +677,7 @@ pcsd = decorator(PCSD, name='pcsd')
 class AwPCSD(initPCSD): 
     __doc__ = (        
         "    Adaptive Weighted TV (edge preserving) version of PCSD\n\n"
-        "    :extra keyword delta: (float)\n"
+        "    :extra keyword delta: (float or (dx, dy, dz))\n"
         "        Controls amount of smoothing at edges of the image \n"
         "        Default -0.005\n"
         ) + initPCSD.__doc__
@@ -687,7 +688,7 @@ class AwPCSD(initPCSD):
             print('Warning: blocksize is set to 1, please use an OS version of the algorithm for blocksize > 1')
         kwargs.update(dict(blocksize=1))
         kwargs.update(dict(regularization="minimizeAwTV"))
-        self.delta = np.asarray(kwargs.pop("delta", np.float32(-0.005))).item()
+        self.delta = normalize_delta(kwargs.pop("delta", -0.005))
 
         initPCSD.__init__(self, proj, geo, angles, niter, **kwargs)
         
@@ -716,7 +717,7 @@ class OS_Aw_PCSD(initPCSD):
     __doc__ = (
         "    Oriented Subsets and Adaptive Weighted TV version of PCSD\n\n"
         "    Default blocksize = 20\n\n"
-        "    :extra keyword delta: (float)\n"
+        "    :extra keyword delta: (float or (dx, dy, dz))\n"
         "        Controls amount of smoothing at edges of the image \n"
         "        Default -0.005\n"
         ) + initPCSD.__doc__
@@ -725,7 +726,7 @@ class OS_Aw_PCSD(initPCSD):
 
         self.blocksize = 20 if "blocksize" not in kwargs else kwargs["blocksize"]
         kwargs.update(dict(regularization="minimizeAwTV"))
-        self.delta = np.asarray(kwargs.pop("delta", np.float32(-0.005))).item()
+        self.delta = normalize_delta(kwargs.pop("delta", -0.005))
 
         initPCSD.__init__(self, proj, geo, angles, niter, **kwargs)
         

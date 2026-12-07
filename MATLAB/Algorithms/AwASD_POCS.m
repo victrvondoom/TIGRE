@@ -37,7 +37,8 @@ function [f,resL2,qualMeasOut]= AwASD_POCS(proj,geo,angles,maxiter,varargin)
 %                  Default is 20% of the data error of FDK, ||Ax_FDK - b||.
 %   'Verbose'      1 or 0. Default is 1. Gives information about the
 %                  progress of the algorithm.
-%   'delta'        Defines Parameter to control the amount of smoothing
+%   'delta'        Nonzero scalar or [dx, dy, dz] in physical axis order.
+%                  Defines a parameter to control the amount of smoothing
 %                  for pixels at the edges. A large 'delta' is not able to
 %                  differentiate image gradients at different pixels. A
 %                  small 'delta' give low weights to almost every pixels,

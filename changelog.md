@@ -7,6 +7,9 @@ thank you.
 
 ## Unreleased
 
+### Added
+- Adaptive-weighted TV accepts separate edge-sensitivity values for the physical x, y and z axes in Python and MATLAB (#351). Scalar defaults are unchanged.
+
 ## 3.3.3 (2026-12-06)
 
 ### Changed

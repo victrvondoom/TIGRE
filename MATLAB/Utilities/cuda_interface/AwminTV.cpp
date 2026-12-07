@@ -50,7 +50,7 @@ Codes  : https://github.com/CERN/TIGRE
 
 
 
-#include <math.h>
+#include <cmath>
 #include <string.h>
 #include <tmwtypes.h>
 #include <mex.h>
@@ -61,6 +61,35 @@ Codes  : https://github.com/CERN/TIGRE
 void mexFunction(int  nlhs , mxArray *plhs[],
         int nrhs, mxArray const *prhs[])
 {
+    if (nrhs != 1 && nrhs != 4 && nrhs != 5) {
+        mexErrMsgIdAndTxt("TIGRE:AwminTV:Inputs", "Expected 1, 4, or 5 inputs.");
+    }
+    float delta[3] = {-0.005f, -0.005f, -0.005f};
+    if (nrhs >= 4) {
+        const mxArray* value = prhs[3];
+        const size_t count = mxGetNumberOfElements(value);
+        if (!mxIsNumeric(value) || mxIsComplex(value) || mxIsSparse(value)
+                || (count != 1 && (count != 3 || mxGetNumberOfDimensions(value) != 2
+                                  || (mxGetM(value) != 1 && mxGetN(value) != 1)
+                                  || (!mxIsDouble(value) && !mxIsSingle(value))))) {
+            mexErrMsgIdAndTxt("TIGRE:AwminTV:Delta",
+                    "delta must be a scalar or a real [dx, dy, dz] vector.");
+        }
+        for (int axis = 0; axis < 3; ++axis) {
+            if (count == 1) {
+                delta[axis] = static_cast<float>(mxGetScalar(value));
+            } else if (mxIsDouble(value)) {
+                delta[axis] = static_cast<float>(static_cast<const double*>(mxGetData(value))[axis]);
+            } else {
+                delta[axis] = static_cast<const float*>(mxGetData(value))[axis];
+            }
+            if (!std::isfinite(delta[axis]) || delta[axis] == 0.0f) {
+                mexErrMsgIdAndTxt("TIGRE:AwminTV:Delta",
+                        "delta must be finite and nonzero in single precision.");
+            }
+        }
+    }
+
 ///////// First check if the amount of inputs is right.    
     int maxIter;
     float alpha;
@@ -90,9 +119,7 @@ void mexFunction(int  nlhs , mxArray *plhs[],
     if (nrhs==1){
         maxIter=100;
         alpha=15.0f;
-    } else if (nrhs==2){
-       mexErrMsgIdAndTxt("err", "Only 1 POCS hyperparameter inputted");
-    } else if (nrhs==4 || nrhs==5){
+    } else {
         size_t mrows = mxGetM(prhs[1]);
         size_t ncols = mxGetN(prhs[1]);
         if (mrows!=1 || ncols !=1) {
@@ -104,11 +131,8 @@ void mexFunction(int  nlhs , mxArray *plhs[],
             mexErrMsgIdAndTxt("err", "POCS parameters should be 1x1");
         }
         alpha= (float)(mxGetScalar(prhs[1]));
-        maxIter=(int)floor(mxGetScalar(prhs[2])+0.5);
-    } else {
-       mexErrMsgIdAndTxt("err", "Too many input arguments");
+        maxIter=(int)std::floor(mxGetScalar(prhs[2])+0.5);
     }
-    float delta=(float)(mxGetScalar(prhs[3]));
 ////////////////////////// First input.
     // First input should be x from (Ax=b), or the image.
     mxArray const * const image = prhs[0];

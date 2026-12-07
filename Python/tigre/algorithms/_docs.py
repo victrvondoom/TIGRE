@@ -116,7 +116,8 @@ tviter : int, optional
     TV gradient-descent steps per iteration. Default 20."""
 
 _AW = """\
-delta : float, optional
+delta : float or tuple of three floats, optional
+    Supply a nonzero scalar or (dx, dy, dz) in physical axis order.
     Edge sensitivity of the adaptive weights: closer to 0 preserves more
     edges. Default -0.005."""
 
