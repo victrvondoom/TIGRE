@@ -122,6 +122,9 @@ from loading to the final image.
 [](performance-tuning.md)
 : Source-level changes for a little more speed.
 
+[](edge-mtf.md)
+: Measure spatial-frequency response from a planar edge phantom.
+
 ## Plugins
 
 Optional parts of TIGRE, outside the core toolbox.
@@ -164,6 +167,7 @@ real-data-tutorial
 interoperability
 troubleshooting
 performance-tuning
+edge-mtf
 ```
 
 ```{toctree}
