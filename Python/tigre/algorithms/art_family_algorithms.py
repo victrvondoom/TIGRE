@@ -1,4 +1,7 @@
 import copy
+import math
+
+import numpy as np
 
 from tigre.algorithms.iterative_recon_alg import IterativeReconAlg
 from tigre.algorithms.iterative_recon_alg import decorator
@@ -6,7 +9,29 @@ from tigre.utilities.im_3d_denoise import im3ddenoise
 
 
 
-class SART(IterativeReconAlg):  
+class _ARTWithDiscrepancy(IterativeReconAlg):
+    def __init__(self, proj, geo, angles, niter, *, noise_std=None, noise_tau=1.02, **kwargs):
+        self._noise_target = None
+        if noise_std is not None:
+            std = np.asarray(noise_std)
+            tau = np.asarray(noise_tau)
+            if (std.ndim != 0 or std.dtype.kind not in "fiu"
+                    or not np.isfinite(std) or std < 0):
+                raise ValueError("noise_std must be a finite nonnegative scalar")
+            if (tau.ndim != 0 or tau.dtype.kind not in "fiu"
+                    or not np.isfinite(tau) or tau < 1):
+                raise ValueError("noise_tau must be a finite scalar >= 1")
+            target = (float(std) * math.sqrt(proj.size)) * float(tau)
+            if not math.isfinite(target):
+                raise ValueError("noise discrepancy threshold must be finite")
+            self._noise_target = target
+        super().__init__(proj, geo, angles, niter, **kwargs)
+
+    def run_main_iter(self):
+        super().run_main_iter(noise_target=self._noise_target)
+
+
+class SART(_ARTWithDiscrepancy):
     __doc__ = (
         "SART solves Cone Beam CT image reconstruction using \n"
         "Simultaneous Algebraic Reconstruction Technique algorithm\n"
@@ -19,13 +44,13 @@ class SART(IterativeReconAlg):
         if "blocksize" in kwargs and kwargs['blocksize']>1:
             print('Warning: blocksize is set to 1, please use an OS version of the algorithm for blocksize > 1')
         kwargs.update(dict(blocksize=1))
-        IterativeReconAlg.__init__(self, proj, geo, angles, niter, **kwargs)
+        super().__init__(proj, geo, angles, niter, **kwargs)
 
 
 sart = decorator(SART, name="sart")
 
 
-class SIRT(IterativeReconAlg):  
+class SIRT(_ARTWithDiscrepancy):
     __doc__ = (
         "SIRT solves Cone Beam CT image reconstruction using \n"
         "Simultaneous Iterative Reconstructive Technique algorithm\n"
@@ -38,13 +63,13 @@ class SIRT(IterativeReconAlg):
         if "blocksize" in kwargs and kwargs['blocksize']>1:
             print('Warning: blocksize is set to {}, please do not specify blocksize for this algorithm'.format(angles.shape[0]))
         kwargs.update(dict(blocksize=angles.shape[0]))
-        IterativeReconAlg.__init__(self, proj, geo, angles, niter, **kwargs)
+        super().__init__(proj, geo, angles, niter, **kwargs)
 
 
 sirt = decorator(SIRT, name="sirt")
 
 
-class OS_SART(IterativeReconAlg):  
+class OS_SART(_ARTWithDiscrepancy):
     __doc__ = (
         "OS_SART solves Cone Beam CT image reconstruction using Oriented Subsets\n"
         "Simultaneous Algebraic Reconstruction Technique algorithm\n"
@@ -56,7 +81,7 @@ class OS_SART(IterativeReconAlg):
     def __init__(self, proj, geo, angles, niter, **kwargs):
         
         self.blocksize = 20 if 'blocksize' not in kwargs else kwargs["blocksize"]       
-        IterativeReconAlg.__init__(self, proj, geo, angles, niter, **kwargs)
+        super().__init__(proj, geo, angles, niter, **kwargs)
 
 
 ossart = decorator(OS_SART, name="ossart")

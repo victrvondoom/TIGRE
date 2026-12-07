@@ -169,3 +169,112 @@ def test_algorithms_leave_geo_unchanged(problem, alg):
     assert after.keys() == before.keys()
     for key in before:
         np.testing.assert_array_equal(np.asarray(after[key]), np.asarray(before[key]), err_msg=key)
+
+
+def test_sirt_discrepancy_stops_at_first_crossing(problem, monkeypatch):
+    A, geo, angles, proj, x_true = problem
+    sigma = 0.05
+    proj = (proj + np.random.default_rng(5).normal(0, sigma, proj.shape)).astype(np.float32)
+    row_weights = (1 / A.sum(axis=1)).reshape(proj.shape).astype(np.float32)
+    # TIGRE's SIRT uses one normalisation per (y, x), shared by all z slices.
+    column_weights = A.sum(axis=0).reshape(tuple(N_VOXEL)).mean(axis=0)
+    opts = dict(W=row_weights, V=column_weights[None].astype(np.float32),
+                verbose=False, noneg=False)
+    ax, atb = base_mod.Ax, base_mod.Atb
+    calls = dict(Ax=0, Atb=0)
+
+    def counted_ax(*args, **kwargs):
+        calls["Ax"] += 1
+        return ax(*args, **kwargs)
+
+    def counted_atb(*args, **kwargs):
+        calls["Atb"] += 1
+        return atb(*args, **kwargs)
+
+    monkeypatch.setattr(base_mod, "Ax", counted_ax)
+    monkeypatch.setattr(base_mod, "Atb", counted_atb)
+    truth = x_true.reshape(tuple(N_VOXEL)).astype(np.float32)
+    stopped, history = algs.sirt(proj, geo, angles, 250, noise_std=sigma, computel2=True,
+                                groundTruth=truth, **opts)
+    k = history.shape[1]
+    assert 1 < k < 250
+    assert history.shape == (2, k)  # residual and ground-truth rows both trimmed
+    threshold = 1.02 * sigma * np.sqrt(proj.size)
+    assert np.all(history[0, :-1] > threshold)
+    assert history[0, -1] <= threshold
+    assert calls == {"Ax": 2 * k, "Atb": k}  # logging reuses the discrepancy projection
+    np.testing.assert_allclose(history[0, -1], np.linalg.norm(A @ stopped.ravel() - proj.ravel()),
+                               rtol=2e-5)
+    calls.update(Ax=0, Atb=0)
+    same = algs.sirt(proj, geo, angles, 250, noise_std=sigma, **opts)
+    np.testing.assert_array_equal(same, stopped)
+    assert calls == {"Ax": 2 * k, "Atb": k}
+
+    calls.update(Ax=0, Atb=0)
+    fixed = algs.sirt(proj, geo, angles, k, **opts)
+    np.testing.assert_array_equal(fixed, stopped)
+    assert calls == {"Ax": k, "Atb": k}  # opt-out does not reproject just to check stopping
+
+    _, capped = algs.sirt(proj, geo, angles, k - 1, noise_std=sigma, computel2=True, **opts)
+    assert capped.shape == (1, k - 1) and capped[0, -1] > threshold
+
+
+@pytest.mark.parametrize("options", [
+    {"noise_std": -0.1}, {"noise_std": np.inf}, {"noise_std": [0.1]},
+    {"noise_std": 0.1, "noise_tau": 0.9}, {"noise_std": 0.1, "noise_tau": np.nan},
+])
+def test_art_discrepancy_invalid_noise_options(problem, options):
+    _, geo, angles, proj, _ = problem
+    with pytest.raises(ValueError, match="noise_std|noise_tau"):
+        algs.sirt(proj, geo, angles, 10, **options)
+
+
+@pytest.mark.parametrize("sigma, expected_stop, overfits", [(0.01, 38, False), (0.05, 9, True)])
+def test_sirt_discrepancy_on_noisy_parallel_beam_phantom(monkeypatch, sigma, expected_stop, overfits):
+    # Parallel rays through a 12x12, 5 mm/pixel ellipse. A[i,j] is the
+    # length in metres of intersection of ray i with pixel j.
+    n, views = 12, 8
+    bins = np.linspace(-0.026, 0.026, 25)
+    edges = np.linspace(-0.03, 0.03, n + 1)
+    lo = np.stack(np.meshgrid(edges[:-1], edges[:-1], indexing="ij"), axis=-1).reshape(-1, 2)
+    hi = lo + (edges[1] - edges[0])
+    centers = (lo + hi) / 2
+    truth = 20.0 * ((centers[:, 0] / 0.013)**2 + (centers[:, 1] / 0.020)**2 < 1)
+    angles = (np.linspace(0, np.pi, views, endpoint=False) + 0.037).astype(np.float32)
+    lengths = []
+    for a in angles:
+        normal = np.array([np.cos(a), np.sin(a)])
+        direction = np.array([-normal[1], normal[0]])
+        origin = bins[:, None, None] * normal
+        t1, t2 = (lo - origin) / direction, (hi - origin) / direction
+        lengths.append(np.maximum(0, np.maximum(t1, t2).min(-1) - np.minimum(t1, t2).max(-1)))
+    A = np.concatenate(lengths).astype(np.float32)
+    noise = np.random.default_rng(7).normal(0, sigma, size=A.shape[0])
+    proj = (A @ truth + noise).reshape(views, 1, bins.size).astype(np.float32)
+    geo = tigre.geometry(mode="parallel", nVoxel=np.array([1, n, n]), default=True)
+    geo.nDetector = np.array([1, bins.size])
+    geo.dDetector = np.full(2, 0.005)
+    geo.sDetector = geo.dDetector * geo.nDetector
+
+    def ax(img, *_args, **_kw):
+        return (A @ img.ravel()).reshape(proj.shape)
+
+    def atb(data, *_args, **_kw):
+        return (A.T @ data.ravel()).reshape(1, n, n)
+
+    monkeypatch.setattr(base_mod, "Ax", ax)
+    monkeypatch.setattr(base_mod, "Atb", atb)
+    weights = 1 / A.sum(axis=1).reshape(proj.shape)
+    column_sums = A.sum(axis=0)
+    opts = dict(W=weights, V=np.where(column_sums > 0, column_sums, 1).reshape(1, n, n),
+                computel2=True, verbose=False, noneg=False)
+    stopped, h = algs.sirt(proj, geo, angles, 500, noise_std=sigma, **opts)
+    fixed, _ = algs.sirt(proj, geo, angles, 500, **opts)
+    assert abs(h.shape[1] - expected_stop) <= 1
+    early_error = np.linalg.norm(stopped.ravel() - truth) / np.linalg.norm(truth)
+    late_error = np.linalg.norm(fixed.ravel() - truth) / np.linalg.norm(truth)
+    if overfits:
+        assert early_error < 0.75 * late_error
+    else:
+        # At low noise this simple discrepancy bound can stop too soon.
+        assert early_error > late_error

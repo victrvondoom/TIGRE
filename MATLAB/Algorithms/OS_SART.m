@@ -54,6 +54,12 @@ function [res,resL2,qualMeasOut]=OS_SART(proj,geo,angles,niter,varargin)
 %    [img,errorL2,qualMeas]      will output the quality measurements asked
 %                                by the input 'QualMeas'
 %
+%  'noise_std'    Known standard deviation of additive white projection noise.
+%                 Stop at the first completed sweep whose unweighted residual
+%                 is <= noise_tau * noise_std * sqrt(numel(proj)). Default: [].
+%                 Returned histories contain only the completed sweeps.
+%  'noise_tau'    Discrepancy safety factor (>=1). Default: 1.02.
+%  See Hansen et al. (2022), doi:10.1109/ICCSA54496.2021.00019.
 %--------------------------------------------------------------------------
 %--------------------------------------------------------------------------
 % This file is part of the TIGRE Toolbox
@@ -73,7 +79,7 @@ function [res,resL2,qualMeasOut]=OS_SART(proj,geo,angles,niter,varargin)
 
 %% Deal with input parameters
 
-[blocksize,lambda,res,lambdared,verbose,QualMeasOpts,OrderStrategy,nonneg,gpuids,redundancy_weights,gt]=parse_inputs(proj,geo,angles,varargin);
+[blocksize,lambda,res,lambdared,verbose,QualMeasOpts,OrderStrategy,nonneg,gpuids,redundancy_weights,gt,noise_target]=parse_inputs(proj,geo,angles,varargin);
 
 measurequality=~isempty(QualMeasOpts) | ~any(isnan(gt(:)));
 if ~any(isnan(gt(:)))
@@ -90,7 +96,7 @@ qualMeasOut=zeros(length(QualMeasOpts),niter);
 resL2=zeros(1,niter);
 
 
-if nargout>1
+if nargout>1 || ~isempty(noise_target)
     computeL2=true;
 else
     computeL2=false;
@@ -141,7 +147,6 @@ DSD=geo.DSD;
 DSO=geo.DSO;
 
 
-% TODO : Add options for Stopping criteria
 for ii=1:niter
     
     % If verbose, time the algorithm
@@ -216,9 +221,22 @@ for ii=1:niter
         geo.DSD=DSD;
         geo.DSO=DSO;
         geo.rotDetector=rotDetector;
-        resL2(ii)=im3Dnorm(proj-Ax(res,geo,angles,'Siddon','gpuids',gpuids),'L2');
-        % If the error is not minimized
-        if ii~=1 && resL2(ii)>resL2(ii-1)
+        residual = proj - Ax(res,geo,angles,'Siddon','gpuids',gpuids);
+        if ~isempty(noise_target)
+            resL2(ii) = double(norm(residual(:)));
+            if ~isfinite(resL2(ii))
+                error('TIGRE:OS_SART:Discrepancy','Non-finite projection residual.');
+            end
+            if resL2(ii) <= noise_target
+                resL2 = resL2(1:ii);
+                qualMeasOut = qualMeasOut(:,1:ii);
+                return
+            end
+        else
+            resL2(ii) = im3Dnorm(residual,'L2');
+        end
+        clear residual; % release the sinogram before the next update\n        % Preserve the legacy residual-growth exit unless discrepancy stopping was chosen.
+        if isempty(noise_target) && ii~=1 && resL2(ii)>resL2(ii-1)
             if verbose
                 disp(['Convergence criteria met, exiting on iteration number:', num2str(ii)]);
             end
@@ -277,9 +295,11 @@ end
 end
 
 %% Parse inputs
-function [block_size,lambda,res,lambdared,verbose,QualMeasOpts,OrderStrategy,nonneg,gpuids,redundancy_weights,gt]=parse_inputs(proj,geo,alpha,argin)
-opts={'blocksize','lambda','init','initimg','verbose','lambda_red','qualmeas','orderstrategy','nonneg','gpuids','redundancy_weighting','groundtruth'};
+function [block_size,lambda,res,lambdared,verbose,QualMeasOpts,OrderStrategy,nonneg,gpuids,redundancy_weights,gt,noise_target]=parse_inputs(proj,geo,alpha,argin)
+opts={'blocksize','lambda','init','initimg','verbose','lambda_red','qualmeas','orderstrategy','nonneg','gpuids','redundancy_weighting','groundtruth','noise_std','noise_tau'};
 defaults=ones(length(opts),1);
+noise_std = [];
+noise_tau = 1.02;
 % Check inputs
 nVarargs = length(argin);
 if mod(nVarargs,2)
@@ -427,8 +447,26 @@ for ii=1:length(opts)
             else
                 gt=val;
             end
+        case 'noise_std'
+            if ~default && ~isempty(val)
+                validateattributes(val, {'numeric'}, {'scalar','real','finite','nonnegative'}, mfilename, 'noise_std');
+                noise_std = double(val);
+            end
+        case 'noise_tau'
+            if ~default
+                validateattributes(val, {'numeric'}, {'scalar','real','finite','>=',1}, mfilename, 'noise_tau');
+                noise_tau = double(val);
+            end
         otherwise
             error('TIGRE:OS_SART:InvalidInput',['Invalid input name:', num2str(opt),'\n No such option in OS_SART_CBCT()']);
+    end
+end
+
+noise_target = [];
+if ~isempty(noise_std)
+    noise_target = (noise_std * sqrt(numel(proj))) * noise_tau;
+    if ~isfinite(noise_target)
+        error('TIGRE:OS_SART:Discrepancy','Noise discrepancy threshold must be finite.');
     end
 end
 

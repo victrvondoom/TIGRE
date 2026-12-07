@@ -43,6 +43,12 @@ function [res,resL2,qualMeasOut]=SART(proj,geo,angles,niter,varargin)
 %  'groundTruth'  an image as ground truth, to be used if quality measures
 %                 are requested, to plot their change w.r.t. this known
 %                 data.
+%  'noise_std'    Known standard deviation of additive white projection noise.
+%                 Stop at the first completed sweep whose unweighted residual
+%                 is <= noise_tau * noise_std * sqrt(numel(proj)). Default: [].
+%                 Returned histories contain only the completed sweeps.
+%  'noise_tau'    Discrepancy safety factor (>=1). Default: 1.02.
+%  See Hansen et al. (2022), doi:10.1109/ICCSA54496.2021.00019.
 %--------------------------------------------------------------------------
 %--------------------------------------------------------------------------
 % This file is part of the TIGRE Toolbox

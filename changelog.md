@@ -7,6 +7,9 @@ thank you.
 
 ## Unreleased
 
+### Added
+- SART, OS-SART and SIRT can stop at a known projection-noise level in Python and MATLAB (#407).
+
 ## 3.3.3 (2026-12-06)
 
 ### Changed

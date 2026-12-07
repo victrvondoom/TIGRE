@@ -99,6 +99,35 @@ They differ in how many projections they use per update:
 SART converges in the fewest iterations but each iteration is slowest. SIRT
 is the opposite. OS-SART sits in between and is usually the best choice.
 
+#### Stop at a known projection-noise level
+
+SART, OS-SART and SIRT can use the discrepancy principle when the measured
+line integrals have approximately white additive noise with known standard
+deviation $\sigma$. If there are $m$ measured bins in the projection array,
+stop after the first complete sweep with
+$\|b-Ax_k\|_2\leq\tau\sigma\sqrt m$. The default safety factor $\tau$ is
+1.02. Use the standard deviation of the **line integrals**, not noise on
+raw photon counts or an image-domain standard deviation.
+
+```python
+image, errors = tigre.algorithms.sirt(proj, geo, angles, 200,
+                                    noise_std=sigma, computel2=True)
+```
+
+```matlab
+[image, residual] = SIRT(proj, geo, angles, 200, 'noise_std', sigma);
+```
+
+With no noise estimate this criterion is inactive. With it enabled, niter
+is the cap: if the threshold is not reached the last iterate is returned.
+A residual projection is evaluated once per completed sweep and shared
+with residual logging. In MATLAB this policy replaces the legacy
+residual-growth exit. Neither correlated errors nor nonuniform variances
+are modelled by this formula. It can stop too early even with known noise;
+it is the classical discrepancy rule described in Section II-A of
+[Hansen et al.](https://doi.org/10.1109/ICCSA54496.2021.00019), not the
+paper's degrees-of-freedom-corrected FTNL rule.
+
 ### Krylov subspace methods
 
 Fast least-squares solvers. They use the `matched` backprojector, see

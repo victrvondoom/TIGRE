@@ -64,6 +64,17 @@ OrderStrategy : {{"ordered", "random", "angularDistance"}}, optional
 noneg : bool, optional
     Set negative values to zero after every update. Default True."""
 
+_DISCREPANCY = """
+noise_std : float, optional
+    Known nonnegative standard deviation of additive white projection noise,
+    in the same units as the line integrals. Stop at the first completed
+    sweep whose unweighted residual norm is no greater than
+    noise_tau * noise_std * sqrt(proj.size). Default None (disabled).
+    niter is the maximum; returned history is not padded after stopping.
+noise_tau : float, optional
+    Safety factor for the discrepancy rule, at least 1. Default 1.02.
+    Refer to Hansen et al. (2022), doi:10.1109/ICCSA54496.2021.00019."""
+
 _BLOCKSIZE = """\
 blocksize : int, optional
     Number of projections used in each update. Default 20."""
@@ -201,14 +212,14 @@ DOCS = {
         "SART: simultaneous algebraic reconstruction technique.\n\n"
         "Updates the image after each single projection. Converges in the fewest "
         "iterations of the SART family, but each iteration is the slowest.",
-        extra=(_SART_ONE,),
+        extra=(_SART_ONE, _DISCREPANCY),
         see_also="ossart, sirt",
     ),
     "sirt": _build(
         "SIRT: simultaneous iterative reconstruction technique.\n\n"
         "Updates the image once per iteration, using all projections. Each "
         "iteration is fast, but many are needed.",
-        extra=(_SART_ONE,),
+        extra=(_SART_ONE, _DISCREPANCY),
         see_also="ossart, sart",
     ),
     "ossart": _build(
@@ -216,7 +227,7 @@ DOCS = {
         "Updates the image after each subset of ``blocksize`` projections, "
         "between SART (one projection) and SIRT (all). Usually the best choice "
         "of the three.",
-        extra=(_BLOCKSIZE, _SART_ONE),
+        extra=(_BLOCKSIZE, _SART_ONE, _DISCREPANCY),
         see_also="sart, sirt, ossart_tv",
     ),
     "sart_tv": _build(
