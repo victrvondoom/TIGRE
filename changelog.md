@@ -7,6 +7,9 @@ thank you.
 
 ## Unreleased
 
+### Added
+- Barzilai–Borwein least-squares reconstruction in Python and MATLAB (#504).
+
 ## 3.3.3 (2026-12-06)
 
 ### Changed

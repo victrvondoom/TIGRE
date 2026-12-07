@@ -7,6 +7,7 @@ from .art_family_algorithms import sirt
 from .art_family_algorithms import ossart
 from .art_family_algorithms import sart_tv
 from .art_family_algorithms import ossart_tv
+from .barzilai_borwein import barzilai_borwein
 from .ista_algorithms import fista
 from .ista_algorithms import ista
 from .iterative_recon_alg import iterativereconalg
@@ -54,6 +55,7 @@ __all__ = [
     "aw_pcsd",
     "os_aw_pcsd",
     "fbp",
+    "barzilai_borwein",
     "cgls",
     "lsqr",
     "lsmr",
