@@ -7,6 +7,9 @@ thank you.
 
 ## Unreleased
 
+### Added
+- Python and MATLAB utilities compare task-based CT detectability with and without noise prewhitening.
+
 ## 3.3.3 (2026-12-06)
 
 ### Changed
