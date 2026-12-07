@@ -122,6 +122,9 @@ from loading to the final image.
 [](performance-tuning.md)
 : Source-level changes for a little more speed.
 
+[](ct-task-detectability.md)
+: Compare modeled detectability of a known CT feature using directional noise.
+
 ## Plugins
 
 Optional parts of TIGRE, outside the core toolbox.
@@ -164,6 +167,7 @@ real-data-tutorial
 interoperability
 troubleshooting
 performance-tuning
+ct-task-detectability
 ```
 
 ```{toctree}
