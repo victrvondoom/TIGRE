@@ -16,6 +16,7 @@
 
 cimport numpy as np 
 import numpy as np
+from tigre.utilities._awtv import normalize_delta
 from tigre.utilities.cuda_interface._gpuUtils cimport GpuIds as c_GpuIds, convert_to_c_gpuids, free_c_gpuids
 
 np.import_array()
@@ -27,12 +28,17 @@ cdef extern from "numpy/arrayobject.h":
     void PyArray_CLEARFLAGS(np.ndarray arr, int flags)
 
 cdef extern from "GD_AwTV.hpp":
-    cdef void aw_pocs_tv(float* img, float* dst, float alpha, long* image_size, int maxiter, float delta, c_GpuIds gpuids) except +
+    cdef void aw_pocs_tv(float* img, float* dst, float alpha, long* image_size, int maxiter, const float* delta_xyz, c_GpuIds gpuids) except +
 def cuda_raise_errors(error_code):
     if error_code:
         raise ValueError('TIGRE:Call to aw_pocs_tv failed')
 
-def AwminTV(np.ndarray[np.float32_t, ndim=3] src,float alpha = 15.0,int maxiter = 100, float delta=-0.005, gpuids=None):
+def AwminTV(np.ndarray[np.float32_t, ndim=3] src,float alpha = 15.0,int maxiter = 100, delta=-0.005, gpuids=None):
+    cdef float delta_xyz[3]
+    values = normalize_delta(delta)
+    for axis in range(3):
+        delta_xyz[axis] = values[axis]
+
     cdef c_GpuIds* c_gpuids = convert_to_c_gpuids(gpuids)
     if not c_gpuids:
         raise MemoryError()
@@ -54,7 +60,7 @@ def AwminTV(np.ndarray[np.float32_t, ndim=3] src,float alpha = 15.0,int maxiter 
     cdef float* c_src = <float*> src.data
     cdef np.npy_intp c_maxiter = <np.npy_intp> maxiter
     try:
-        aw_pocs_tv(c_src, c_imgout, alpha, imgsize, c_maxiter, delta, c_gpuids[0])
+        aw_pocs_tv(c_src, c_imgout, alpha, imgsize, c_maxiter, delta_xyz, c_gpuids[0])
     except BaseException:
         free(c_imgout)
         free_c_gpuids(c_gpuids)

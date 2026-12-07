@@ -169,3 +169,41 @@ def test_algorithms_leave_geo_unchanged(problem, alg):
     assert after.keys() == before.keys()
     for key in before:
         np.testing.assert_array_equal(np.asarray(after[key]), np.asarray(before[key]), err_msg=key)
+
+
+@pytest.mark.parametrize("name", ["awasd_pocs", "os_awasd_pocs", "aw_pcsd", "os_aw_pcsd"])
+def test_aw_algorithms_forward_xyz_delta(problem, monkeypatch, name):
+    from tigre.algorithms import pocs_algorithms
+
+    _, geo, angles, proj, _ = problem
+    classes = {
+        "awasd_pocs": pocs_algorithms.AwASD_POCS,
+        "os_awasd_pocs": pocs_algorithms.OS_AwASD_POCS,
+        "aw_pcsd": pocs_algorithms.AwPCSD,
+        "os_aw_pcsd": pocs_algorithms.OS_Aw_PCSD,
+    }
+    cls = classes[name]
+    deltas = (0.002, -0.006, 0.025)
+
+    def fake_init(self, *args, **kwargs):
+        self.numiter_tv = 1
+        self.gpuids = object()
+
+    def fake_aw(img, alpha, iterations, delta, gpuids):
+        np.testing.assert_array_equal(delta, np.asarray(deltas, np.float32))
+        return img
+
+    monkeypatch.setattr(cls.__bases__[0], "__init__", fake_init)
+    monkeypatch.setattr(base_mod, "AwminTV", fake_aw)
+    algo = cls(proj, geo, angles, 1, delta=deltas)
+    volume = np.zeros(tuple(geo.nVoxel), dtype=np.float32)
+    assert algo.minimizeAwTV(volume, 0.01) is volume
+
+
+@pytest.mark.parametrize("delta", [0, (0.1, 0, 0.2), [0.1, 0.2], [[1, 2, 3]],
+                                   np.inf, np.nan, 1e50, 1e-50, 1 + 2j])
+def test_awtv_rejects_bad_scales_before_gpu(delta):
+    from tigre.utilities.cuda_interface._AwminTV import AwminTV
+
+    with pytest.raises(ValueError, match="delta"):
+        AwminTV(np.zeros((2, 3, 4), np.float32), delta=delta)

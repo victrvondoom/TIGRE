@@ -5,6 +5,7 @@ graft Python/tests
 graft Python/demos
 # Plugin CUDA sources: built only with TIGRE_PLUGINS, so not added by setup.py otherwise.
 graft Common/CUDA/plugins
+include Common/CUDA/awtv_direction.hpp
 # Dual-energy plugin data, copied into the package by setup.py.
 include Common/data/*.json
 global-exclude *.py[cod]
