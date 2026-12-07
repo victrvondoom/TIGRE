@@ -122,6 +122,9 @@ from loading to the final image.
 [](performance-tuning.md)
 : Source-level changes for a little more speed.
 
+[](noise-power-spectrum.md)
+: Measure directional noise power from paired phantom reconstructions.
+
 ## Plugins
 
 Optional parts of TIGRE, outside the core toolbox.
@@ -164,6 +167,7 @@ real-data-tutorial
 interoperability
 troubleshooting
 performance-tuning
+noise-power-spectrum
 ```
 
 ```{toctree}
