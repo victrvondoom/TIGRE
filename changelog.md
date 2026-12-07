@@ -7,6 +7,9 @@ thank you.
 
 ## Unreleased
 
+### Added
+- Paired 2-D/3-D CT noise-power spectra in Python and MATLAB, with physical frequency axes and Parseval-normalized variance.
+
 ## 3.3.3 (2026-12-06)
 
 ### Changed
