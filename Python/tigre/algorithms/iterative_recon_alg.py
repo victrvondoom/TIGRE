@@ -347,7 +347,7 @@ class IterativeReconAlg(object):
         self.angleblocks = [np.atleast_2d(block) for block in self.angleblocks]
         self.angle_index = [np.atleast_1d(index) for index in self.angle_index]
 
-    def run_main_iter(self):
+    def run_main_iter(self, *, noise_target=None):
         """
         Goes through the main iteration for the given configuration.
         :return: None
@@ -363,7 +363,16 @@ class IterativeReconAlg(object):
                 self._estimate_time_until_completion(i)
 
             getattr(self, self.dataminimizing)()
-            self.error_measurement(res_prev, i)
+            if noise_target is None:
+                self.error_measurement(res_prev, i)
+            else:
+                residual_norm = self.error_measurement(res_prev, i, for_discrepancy=True)
+                if not np.isfinite(residual_norm):
+                    raise FloatingPointError("non-finite projection residual in discrepancy stopping")
+                if residual_norm <= noise_target:
+                    self.l2l = self.l2l[:, : i + 1]
+                    self.lq = self.lq[:, : i + 1]
+                    break
             # relaxation reduction, as in MATLAB's SART/OS_SART/SIRT
             self.lmbda *= self.lmbda_red
 
@@ -410,17 +419,26 @@ class IterativeReconAlg(object):
             ref = res_prev if self.groundTruth is None else self.groundTruth
             self.lq[:, iter] = MQ(self.res, ref, self.Quameasopts)
 
-    def error_measurement(self, res_prev, iter):
+    def error_measurement(self, res_prev, iter, *, for_discrepancy=False):
         if iter >= self.l2l.shape[1]:
             # PCSD (like MATLAB's) can run one iteration past niter
             return
         self.measure_quality(res_prev, iter)
-        if self.computel2:
-            # compute l2 norm for b-Ax
-            errornow = im3DNORM(
-                self.proj - Ax(self.res, self.geo, self.angles, "Siddon", gpuids=self.gpuids), 2
-            )
+        if self.computel2 or for_discrepancy:
+            prediction = Ax(self.res, self.geo, self.angles, "Siddon", gpuids=self.gpuids)
+            if for_discrepancy:
+                # Reuse Ax's output and sum in float64, without converting the whole sinogram.
+                if prediction.dtype == np.result_type(self.proj, prediction):
+                    np.subtract(self.proj, prediction, out=prediction)
+                    residual = prediction
+                else:
+                    residual = self.proj - prediction
+                flat = residual.ravel()
+                errornow = np.sqrt(np.einsum("i,i->", flat, flat, dtype=np.float64))
+            else:
+                errornow = im3DNORM(self.proj - prediction, 2)
             self.l2l[0, iter] = errornow
+            return errornow
 
     def update_image(self, geo, angle, iteration):
         """
