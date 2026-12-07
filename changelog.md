@@ -7,6 +7,9 @@ thank you.
 
 ## Unreleased
 
+### Added
+- CPU edge MTF measurements for CT resolution in Python and MATLAB, with directional Nyquist limits in cycles/mm.
+
 ## 3.3.3 (2026-12-06)
 
 ### Changed
